@@ -1,0 +1,22 @@
+{
+  "name": "dig-the-planet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dig the Planet — a mining idle game prototype with a server-authoritative path to Planet Coins, NFTs, and rewarded ads.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
+    "server:build": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=server/dist/server.mjs",
+    "server:start": "node server/dist/server.mjs",
+    "server:smoke": "node server/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.2"
+  }
+}

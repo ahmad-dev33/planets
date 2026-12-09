@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    />
+    <meta name="theme-color" content="#05070f" />
+    <meta
+      name="description"
+      content="Dig the Planet — dig through a planet, earn Planet Coins, and upgrade your rig. Playable prototype."
+    />
+    <meta name="color-scheme" content="dark" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%2358f5c0'/%3E%3Cpath d='M18 58c18-14 46-18 64-10' stroke='%23060a12' stroke-width='9' fill='none'/%3E%3Ccircle cx='50' cy='50' r='42' fill='none' stroke='%23ffcf5c' stroke-width='5'/%3E%3C/svg%3E"
+    />
+    <title>Dig the Planet</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="hud">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span class="brand-planet"></span>
+            <span class="brand-ring"></span>
+          </div>
+          <div class="brand-copy">
+            <h1>DIG THE <span>PLANET</span></h1>
+            <p id="planet-subtitle">Verdant · Expedition 1</p>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <div class="stat" title="Stardust — spend it on rig upgrades">
+            <span class="stat-icon dust" aria-hidden="true">✦</span>
+            <span id="dust-value" class="stat-value">0</span>
+          </div>
+          <div class="stat stat-gold" title="Planet Coins — earned by clearing planets">
+            <span class="stat-icon coin" aria-hidden="true">◉</span>
+            <span id="coin-value" class="stat-value">0</span>
+          </div>
+          <button id="shop-btn" class="btn btn-ghost" type="button">
+            <span aria-hidden="true">◈</span> Shop
+          </button>
+          <button
+            id="sound-btn"
+            class="icon-btn"
+            type="button"
+            aria-label="Mute sound"
+            title="Toggle sound"
+          >
+            <span id="sound-icon" aria-hidden="true">🔊</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="progress-strip" aria-hidden="true">
+        <div id="progress-fill"></div>
+        <div class="progress-meta">
+          <span id="progress-label">0% excavated</span>
+          <span id="boost-label" class="hidden">⚡ 2× DIG BOOST</span>
+        </div>
+      </div>
+
+      <main id="stage">
+        <div id="canvas-wrap">
+          <canvas id="game-canvas" aria-label="Planet digging field"></canvas>
+          <div id="dig-hint">
+            <span class="hint-glow" aria-hidden="true"></span>
+            Tap the glowing surface tiles to dig
+          </div>
+          <div id="canvas-badge">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span id="depth-label">Surface</span>
+          </div>
+        </div>
+
+        <aside id="panel">
+          <section class="panel-block energy-block">
+            <div class="section-head">
+              <h2>Energy</h2>
+              <span id="energy-value" class="mono">100 / 100</span>
+            </div>
+            <div class="energy-bar" role="progressbar" aria-label="Energy" aria-valuemin="0" aria-valuemax="100">
+              <div id="energy-fill"></div>
+            </div>
+            <div class="energy-meta">
+              <span id="energy-regen">Full</span>
+              <span id="boost-time" class="boost-time hidden"></span>
+            </div>
+            <button id="ad-btn" class="btn btn-ad" type="button">
+              <span aria-hidden="true">▶</span> Watch ad · refill + 2× boost
+            </button>
+          </section>
+
+          <section class="panel-block">
+            <div class="section-head">
+              <h2>Rig upgrades</h2>
+              <span id="upgrade-count" class="muted mono">Lv 1</span>
+            </div>
+            <div id="upgrade-list" class="upgrade-list"></div>
+          </section>
+
+          <section class="panel-block compact">
+            <div class="section-head">
+              <h2>Equipped cores</h2>
+              <span id="core-count" class="muted mono">0 / 3</span>
+            </div>
+            <div id="core-strip" class="core-strip">
+              <p class="empty-state">Buy cores in the shop to boost every expedition.</p>
+            </div>
+          </section>
+
+          <p class="prototype-note">
+            Prototype · progress is saved on this device only.
+            <span aria-hidden="true">·</span> No real money or crypto.
+          </p>
+        </aside>
+      </main>
+
+      <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+
+      <div id="shop-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+        <div class="modal shop-modal-card">
+          <header class="modal-head">
+            <div>
+              <p class="eyebrow">Planet bazaar</p>
+              <h2 id="shop-title">Spend your Planet Coins</h2>
+            </div>
+            <button class="icon-btn close-btn" type="button" data-close="shop-modal" aria-label="Close shop">✕</button>
+          </header>
+
+          <div class="shop-wallet">
+            <div class="wallet-pill">
+              <span class="stat-icon coin" aria-hidden="true">◉</span>
+              <strong id="shop-coin-value">0</strong>
+              <span>Planet Coins</span>
+            </div>
+            <p>Clear planets to earn coins. Coins unlock new worlds and permanent cores.</p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Shop categories">
+            <button class="tab active" type="button" data-tab="planets" role="tab" aria-selected="true">Planets</button>
+            <button class="tab" type="button" data-tab="cores" role="tab" aria-selected="false">Cores</button>
+          </div>
+
+          <div id="shop-body" class="shop-body"></div>
+
+          <footer class="modal-foot">
+            <button id="reset-btn" class="link-btn" type="button">Reset prototype save</button>
+            <span class="fine-print">Prototype only. Planet Coins and NFTs are simulated.</span>
+          </footer>
+        </div>
+      </div>
+
+      <div id="complete-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+        <div class="modal complete-card">
+          <div class="complete-burst" aria-hidden="true"></div>
+          <p class="eyebrow">Planet cleared</p>
+          <h2 id="complete-title">Core reached.</h2>
+          <p id="complete-copy" class="complete-copy">You dug through Verdant and secured its core.</p>
+
+          <div class="reward-orbit" aria-hidden="true">
+            <div class="reward-coin">◉</div>
+            <span class="orbit orbit-a"></span>
+            <span class="orbit orbit-b"></span>
+          </div>
+          <div class="reward-amount">+<span id="complete-reward">1</span> <span id="complete-reward-label">Planet Coin</span></div>
+
+          <div class="reward-grid">
+            <div class="reward-stat">
+              <span>Expedition</span>
+              <strong id="complete-expedition">#1</strong>
+            </div>
+            <div class="reward-stat">
+              <span>Tiles cleared</span>
+              <strong id="complete-tiles">0</strong>
+            </div>
+            <div class="reward-stat">
+              <span>Next planet hardness</span>
+              <strong id="complete-hardness">+15%</strong>
+            </div>
+          </div>
+
+          <button id="next-expedition" class="btn btn-primary btn-wide" type="button">
+            Launch next expedition
+          </button>
+          <button class="link-btn" type="button" data-open-shop>Spend coins in the shop</button>
+        </div>
+      </div>
+
+      <div id="ad-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="ad-title">
+        <div class="modal ad-card">
+          <div class="ad-head">
+            <span class="ad-badge"><span class="live-dot"></span> Rewarded ad · demo slot</span>
+            <span id="ad-timer" class="mono">5s</span>
+          </div>
+
+          <div class="ad-stage">
+            <div class="ad-grid" aria-hidden="true"></div>
+            <div class="ad-scan" aria-hidden="true"></div>
+            <p class="eyebrow">Sponsored placement</p>
+            <h3 id="ad-title">Your brand, inside the planet.</h3>
+            <p>
+              In production this is a rewarded video or playable ad. A verified ad view refills
+              energy and grants a 2× dig boost. Ad revenue funds the Planet Coin reward pool.
+            </p>
+            <div class="ad-progress"><div id="ad-progress-fill"></div></div>
+          </div>
+
+          <button id="ad-claim" class="btn btn-primary btn-wide" type="button" disabled>
+            Reward unlocks in 5s
+          </button>
+          <button id="ad-close" class="link-btn" type="button">Not now</button>
+          <p class="fine-print">No real ad is shown in this prototype.</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

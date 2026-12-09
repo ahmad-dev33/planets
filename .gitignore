@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+server/dist/
+
+# Local server state (JSON persistence + generated data)
+server/.data/
+
+# Secrets — never commit local key material
+github key.txt
+.env
+.env.*
+
+# Logs / OS noise
+*.log
+.DS_Store
+Thumbs.db

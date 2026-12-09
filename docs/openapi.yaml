@@ -1,0 +1,636 @@
+openapi: 3.1.0
+info:
+  title: Dig the Planet API
+  version: "1.0.0"
+  description: |
+    Authoritative game API for Dig the Planet. The client sends intents; the
+    server validates, owns balances/rewards/completion, and records a ledger.
+
+    All mutating endpoints require `Idempotency-Key` (UUIDv4). The client retries
+    with the same key on failure.
+  contact:
+    name: Dig the Planet
+    url: https://digtheplanet.example
+servers:
+  - url: https://api.digtheplanet.example/v1
+    description: Production
+  - url: https://staging-api.digtheplanet.example/v1
+    description: Staging
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Player
+  - name: Expedition
+  - name: Economy
+  - name: Ads
+  - name: Store
+  - name: Assets
+  - name: Config
+  - name: Webhooks
+
+paths:
+  /auth/device:
+    post:
+      tags: [Auth]
+      summary: Create or resume a device account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId, appVersion, platform]
+              properties:
+                deviceId: { type: string, format: uuid }
+                appVersion: { type: string, example: "1.4.0" }
+                platform: { type: string, enum: [web, ios, android] }
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accountId, accessToken, expiresIn, refreshToken, isNew]
+                properties:
+                  accountId: { type: string }
+                  accessToken: { type: string }
+                  expiresIn: { type: integer, example: 900 }
+                  refreshToken: { type: string }
+                  isNew: { type: boolean }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /me:
+    get:
+      tags: [Player]
+      summary: Current player state
+      responses:
+        "200":
+          description: State
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlayerState" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+
+  /planets/{planetId}/expedition:
+    get:
+      tags: [Expedition]
+      summary: Server-generated field for the current expedition
+      parameters:
+        - $ref: "#/components/parameters/PlanetId"
+      responses:
+        "200":
+          description: Field
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExpeditionField" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /planets/{planetId}/expedition/dig:
+    post:
+      tags: [Expedition]
+      summary: Perform one dig swing
+      parameters:
+        - $ref: "#/components/parameters/PlanetId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expedition, x, y]
+              properties:
+                expedition: { type: integer, minimum: 1 }
+                x: { type: integer }
+                y: { type: integer }
+                auto:
+                  type: boolean
+                  default: false
+                  description: Idle auto-drill swing (unboosted, 55% of click damage).
+                nonce:
+                  type: integer
+                  minimum: 0
+                  deprecated: true
+                  description: Legacy client sequence; ignored by the server.
+      responses:
+        "200":
+          description: Dig result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DigResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: Business rule failed (not_frontier, tile_already_dug, insufficient_energy)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /planets/{planetId}/expedition/claim:
+    post:
+      tags: [Expedition]
+      summary: Claim the clear reward (server verifies completion)
+      parameters:
+        - $ref: "#/components/parameters/PlanetId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Reward granted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: not_complete / planet_locked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /planets/{planetId}/unlock:
+    post:
+      tags: [Economy]
+      summary: Unlock a planet with Planet Coins
+      parameters:
+        - $ref: "#/components/parameters/PlanetId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Unlocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanetUnlockResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: already_unlocked / insufficient_coins
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /planets/{planetId}/travel:
+    post:
+      tags: [Economy]
+      summary: Set the current planet
+      parameters:
+        - $ref: "#/components/parameters/PlanetId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Current planet set
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  currentPlanet: { $ref: "#/components/schemas/PlanetId" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422":
+          description: planet_locked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /upgrades/{upgradeId}/buy:
+    post:
+      tags: [Economy]
+      summary: Buy the next level of an upgrade with Stardust
+      parameters:
+        - name: upgradeId
+          in: path
+          required: true
+          schema: { type: string, enum: [pickaxe, drill, battery] }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedLevel]
+              properties:
+                expectedLevel: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Upgrade purchased
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpgradeResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: max_level / insufficient_dust / level_changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /cores/{coreId}/buy:
+    post:
+      tags: [Economy]
+      summary: Buy a permanent core
+      parameters:
+        - name: coreId
+          in: path
+          required: true
+          schema: { type: string, enum: [iron, magma, void] }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Core equipped
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoreResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: already_owned / slots_full / insufficient_coins
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /ads/reward/claim:
+    post:
+      tags: [Ads]
+      summary: Redeem a server-verified ad view
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ssvId]
+              properties:
+                ssvId: { type: string }
+      responses:
+        "200":
+          description: Reward granted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdRewardResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: ad_not_verified / ad_already_used / daily_cap_reached
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /webhooks/ad-ssv:
+    post:
+      tags: [Webhooks]
+      summary: Ad-network server-side verification callback (server-to-server)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              description: Network-specific signed payload (query string + signature + key id).
+      responses:
+        "200": { description: Accepted (processing queued) }
+        "400": { description: Bad signature / stale / duplicate }
+
+  /store/verify:
+    post:
+      tags: [Store]
+      summary: Verify an in-app purchase receipt
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [platform, receipt, productId]
+              properties:
+                platform: { type: string, enum: [apple, google] }
+                receipt: { type: string }
+                productId: { type: string }
+      responses:
+        "200":
+          description: Purchase verified and granted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreVerifyResult" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422":
+          description: invalid_receipt / already_redeemed / product_unknown
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /assets/claim:
+    post:
+      tags: [Assets]
+      summary: Mint an owned asset (NFT) to the player's wallet
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assetId]
+              properties:
+                assetId: { type: string }
+      responses:
+        "202":
+          description: Mint queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /assets/{assetId}:
+    get:
+      tags: [Assets]
+      summary: Get an asset's mint status
+      parameters:
+        - name: assetId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /config:
+    get:
+      tags: [Config]
+      summary: Signed, versioned game config
+      security: []
+      responses:
+        "200":
+          description: Config
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignedConfig" }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PlanetId:
+      name: planetId
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/PlanetId" }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthenticated:
+      description: Missing or expired token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: State conflict or idempotency conflict
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+    PlanetId:
+      type: string
+      enum: [verdant, crimson, crystal]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            retryable: { type: boolean }
+            details:
+              type: object
+              additionalProperties: true
+
+    Balances:
+      type: object
+      required: [dust, coins]
+      properties:
+        dust: { type: integer, minimum: 0 }
+        coins: { type: integer, minimum: 0 }
+
+    Energy:
+      type: object
+      required: [current, max]
+      properties:
+        current: { type: integer, minimum: 0 }
+        max: { type: integer, minimum: 0 }
+        regenAt: { type: string, format: date-time, nullable: true }
+
+    Upgrades:
+      type: object
+      required: [pickaxe, drill, battery]
+      properties:
+        pickaxe: { type: integer, minimum: 1 }
+        drill: { type: integer, minimum: 1 }
+        battery: { type: integer, minimum: 1 }
+
+    PlanetProgress:
+      type: object
+      required: [unlocked, expedition, clears, firstClear]
+      properties:
+        unlocked: { type: boolean }
+        expedition: { type: integer, minimum: 1 }
+        clears: { type: integer, minimum: 0 }
+        firstClear: { type: boolean }
+
+    PlayerState:
+      type: object
+      required: [accountId, balances, energy, upgrades, cores, currentPlanet, planets, serverTime]
+      properties:
+        accountId: { type: string }
+        balances: { $ref: "#/components/schemas/Balances" }
+        energy: { $ref: "#/components/schemas/Energy" }
+        boostUntil: { type: string, format: date-time, nullable: true }
+        upgrades: { $ref: "#/components/schemas/Upgrades" }
+        cores:
+          type: array
+          items: { type: string, enum: [iron, magma, void] }
+        currentPlanet: { $ref: "#/components/schemas/PlanetId" }
+        planets:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/PlanetProgress" }
+        serverTime: { type: string, format: date-time }
+
+    ExpeditionField:
+      type: object
+      required: [planetId, expedition, seed, radius, hardness, total, dug, configVersion]
+      properties:
+        planetId: { $ref: "#/components/schemas/PlanetId" }
+        expedition: { type: integer, minimum: 1 }
+        seed: { type: string }
+        radius: { type: number }
+        hardness: { type: number }
+        total: { type: integer }
+        dug:
+          type: array
+          items: { type: string, pattern: "^-?\\d+,-?\\d+$" }
+        configVersion: { type: integer }
+
+    DigResult:
+      type: object
+      required: [ok, result]
+      properties:
+        ok: { type: boolean }
+        result:
+          type: object
+          required: [tile, energy, dustDelta, balance, progress, eventId]
+          properties:
+            tile:
+              type: object
+              properties:
+                x: { type: integer }
+                y: { type: integer }
+                dug: { type: boolean }
+            energy: { type: integer }
+            dustDelta: { type: integer }
+            balance: { $ref: "#/components/schemas/Balances" }
+            progress:
+              type: object
+              properties:
+                dug: { type: integer }
+                total: { type: integer }
+                complete: { type: boolean }
+            eventId: { type: string }
+
+    ClaimResult:
+      type: object
+      required: [ok, reward, expedition, balance]
+      properties:
+        ok: { type: boolean }
+        reward:
+          type: object
+          properties:
+            coins: { type: integer }
+            firstClear: { type: boolean }
+        expedition:
+          type: object
+          properties:
+            cleared: { type: integer }
+            next: { type: integer }
+        balance: { $ref: "#/components/schemas/Balances" }
+        nextHardness: { type: number }
+
+    PlanetUnlockResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        planet:
+          type: object
+          properties:
+            id: { $ref: "#/components/schemas/PlanetId" }
+            unlocked: { type: boolean }
+        balance: { $ref: "#/components/schemas/Balances" }
+
+    UpgradeResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        upgrade:
+          type: object
+          properties:
+            id: { type: string, enum: [pickaxe, drill, battery] }
+            level: { type: integer }
+        balance: { $ref: "#/components/schemas/Balances" }
+
+    CoreResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        cores:
+          type: array
+          items: { type: string, enum: [iron, magma, void] }
+        balance: { $ref: "#/components/schemas/Balances" }
+
+    AdRewardResult:
+      type: object
+      required: [ok, granted, energy]
+      properties:
+        ok: { type: boolean }
+        granted:
+          type: object
+          properties:
+            energyRefill: { type: boolean }
+            boostSeconds: { type: integer }
+        energy: { $ref: "#/components/schemas/Energy" }
+        boostUntil: { type: string, format: date-time }
+
+    StoreVerifyResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        orderId: { type: string }
+        granted:
+          type: object
+          properties:
+            kind: { type: string, enum: [coins, cosmetic, core, planet] }
+            ref: { type: string }
+
+    Asset:
+      type: object
+      required: [id, kind, chain, contract, status]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [erc20, erc721] }
+        chain: { type: string, enum: [base, "base-sepolia"] }
+        contract: { type: string, pattern: "^0x[a-fA-F0-9]{40}$" }
+        tokenId: { type: string, nullable: true }
+        status: { type: string, enum: [pending, confirmed, failed] }
+        txHash: { type: string, nullable: true, pattern: "^0x[a-fA-F0-9]{64}$" }
+
+    SignedConfig:
+      type: object
+      required: [version, signature, config]
+      properties:
+        version: { type: integer }
+        signature: { type: string }
+        config: { type: object, additionalProperties: true }
