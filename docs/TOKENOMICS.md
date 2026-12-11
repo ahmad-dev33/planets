@@ -1,146 +1,155 @@
-# Tokenomics — Scarcity, Spenders, and Earners
+# Tokenomics — Scarcity, Spenders, Earners, P2P, Cash-Out
 
 Status: **design proposal**. Supersedes the currency notes in `ECONOMY.md` where they
-conflict; `ECONOMY.md` still describes the current prototype numbers.
+conflict. This version reflects the "latest" direction: earners can earn, players can send
+value to each other, and cash-out is possible **through compliant rails** (not a promise of
+profit, and not unlicensed money transmission).
 
-## 0. The honest constraint
+## 0. The honest constraints
 
-You asked for a coin with a "good price" that does not get liquidated or over-issued.
-Two things are true:
+1. **No promised price / no guaranteed returns.** Marketing or mechanics that imply
+   investment returns create securities/consumer-protection risk. The game must be sold as
+   entertainment with optional earnings, not an investment.
+2. **Cash-out and P2P transfers are regulated.** Sending value between users and converting
+   it out touches money-transmission / payments / AML / KYC / tax rules that vary by
+   country. This is buildable, but only behind compliant rails.
+3. **Scarcity must be real.** If coins are printed faster than they are sunk/burned, the
+   coin dies. The design below caps faucets and makes sinks grow with activity.
 
-1. **No design can promise a market price.** Any token that promises returns is a
-   securities/consumer-protection problem and a legal liability. Price is set by markets.
-2. **We *can* engineer scarcity and recurring demand** so the supply does not hyperinflate
-   and the coin does not become worthless through printing. That is the achievable goal,
-   and it is the one this document designs.
+The goal: a fun game where spenders pay for enjoyment/status, earners can earn real value
+for skill and time, and the system stays solvent and legal.
 
-So the strategy is: **controlled faucets, strong sinks, and a clear separation between
-"money buys status/expression" and "playing earns scarce value."** That keeps both the
-spender and the earner engaged without turning the game into a pump.
+## 1. Three-layer economy
 
-## 1. Three currencies, three jobs
-
-| Currency | Symbol | How you get it | What it does | Real money? |
+| Layer | Symbol | Source | Use | Transfer/cash-out |
 | --- | --- | --- | --- | --- |
-| **Stardust** | ✦ | Digging | Soft progression: upgrades, repairs, fuel | No (never sellable) |
-| **Planet Coins** | PC | Skilled/sustained play | Scarce unlocks: planets, cores, contest entry, minting fees | **Not purchasable** |
-| **Solar Crystals** | ◆ | Real-money IAP | Cosmetics, battle pass, convenience, gifting | Yes (non-redeemable) |
+| **Stardust** | ✦ | Digging (energy-bounded) | Upgrades, fuel, repairs, crafting | No |
+| **Planet Coins** | PC | Skill/time play, capped | Planets, cores, contest entry, fees, P2P tips, marketplace | Internal P2P yes (gated); cash-out yes (gated) |
+| **Cosmic Gems** | ◆ | IAP (real money) / rewards | Cosmetics, battle pass, gifts, convenience | No cash-out; giftable only as cosmetics/items |
 
-Why this split matters:
+- **Stardust** is the soft fun loop. Everyone gets it.
+- **PC** is the scarce earnable currency. It is the "play to earn" unit.
+- **Gems** are the spender currency. Non-redeemable. Spenders fund the prize/sink pool.
 
-- **Spenders buy expression and convenience, never raw power or the scarce coin.** So they
-  never "pay to win" the thing earners are proud of.
-- **Earners earn the scarce coin through play.** Because PC cannot be bought directly, its
-  supply is bounded by skill and time, which is what gives it meaning.
-- **Neither group gets bored**: spenders get status, cosmetics, and social tools; earners get
-  progression, prestige, and a real stake.
+## 2. Scarcity model (anti-liquidation)
 
-## 2. Stardust — the soft loop
+- **Hard emission caps**: per-account daily PC cap, per-season cap, diminishing per-expedition
+  yield. New planets/events give one-time bonuses, not infinite farms.
+- **Skill-weighted earn**: PC comes from clears, contested wins, crew contribution, and
+  seasonal objectives — not from idle presence.
+- **Sinks that scale with supply**:
+  - planet unlocks and travel fuel (PC/Stardust mix)
+  - core crafting / rerolls
+  - contested-node entry fees (partially burned)
+  - marketplace fee (burn + treasury)
+  - repair/insurance on unstable planets
+  - seasonal prestige sinks
+- **Burns**: a fixed % of PC spent on fees/crafting is destroyed (removed from circulating
+  supply), not recycled. Burn rate is published.
+- **Treasury**: a visible treasury receives the non-burn fee share; used for tournaments,
+  liquidity, and ops. No hidden minting.
+- **Invariant to monitor**: `net_emission = faucets - sinks - burns`. Target net_emission <= 0
+  over a season for mature economies; early seasons may be slightly positive but capped.
 
-- **Faucet**: every dug tile. Bounded by energy (which regenerates slowly) and by session
-  time, not by money.
-- **Sinks**: exponential upgrade costs, travel fuel, repairs after unstable planets,
-  crafting. Sinks scale faster than faucets, so a maxed player still has reasons to dig.
-- **Diminishing returns**: ore value per tile decreases slightly as a single expedition
-  drags on, discouraging infinite farming of one easy planet.
-- **Role**: keeps the moment-to-moment loop rewarding and keeps free players competitive.
+## 3. P2P transfers ("send to each other")
 
-## 3. Planet Coins (PC) — the scarce, earned coin
+Players can transfer PC/gifts to each other, but only as **platform-mediated ledger
+transfers** (never raw wallet-to-wallet inside the app until compliance allows).
 
-This is the coin that must never be over-issued. Rules:
+Rules:
+- both accounts verified (tiered KYC), of-age, in eligible regions;
+- transfer limits (per tx / daily / monthly), velocity checks, fraud scoring;
+- cooldown for new accounts/devices;
+- memo/purpose optional; no anonymous escrow for off-platform deals;
+- reversible only by support under fraud policy (logged, auditable);
+- fees: small transfer fee, partly burned (sink) partly ops.
 
-- **Earn sources** (all capped):
-  - 1 PC per planet clear, with a **daily cap** (e.g. 10) and a **seasonal cap**.
-  - First-clear bonuses on new/unstable planets (one-time).
-  - Co-op boss contribution rewards (proportional, with a floor).
-  - Contest placement rewards (skill-based).
-- **Hard rule: PC is not sold for money and is not directly tradeable for cash.** This is
-  what keeps it scarce and keeps app stores + regulators calm.
-- **Sinks** (demand that grows with the player base):
-  - Unlocking higher-tier planets.
-  - Crafting / upgrading cores and cosmetic NFTs.
-  - Entry fees for contested nodes and high-stakes expeditions.
-  - Marketplace fees, which are **burned** (see §6).
-  - Season "prestige" items that only PC can buy.
-- **Emission schedule**: PC earn caps step down over a season, so early players do not
-  permanently out-print late joiners. A season is a fresh emission curve.
-- **Anti-inflation invariant**: designed faucet < designed sink across a season. If players
-  collectively earn 100 PC/day, the content must consume ≥100 PC/day for engaged players.
+Gifting cosmetics/items is lower risk than sending PC and can be enabled earlier.
 
-## 4. Solar Crystals (◆) — the real-money loop
+## 4. Cash-out ("pay the other play to earn")
 
-- Bought via IAP. **Non-redeemable** (cannot be converted back to money or to PC).
-- Spent on: cosmetic skins, drill trails, planet skins, nameplates, emotes, battle pass,
-  extra loadout slots, gifting to friends.
-- **Never sells power.** No stat boosts, no PC, no loot-box-only power. This protects the
-  earner's stake and avoids pay-to-win churn.
-- **Battle pass**: free track (keeps everyone progressing) + premium track (cosmetics +
-  convenience). The free track must feel worth playing or the earner leaves.
-- **Gifting** converts spenders into social glue: a whale can gift a friend a skin, which
-  improves retention for both.
+Cash-out is a **withdrawal request** against the player's available PC balance, not a market
+promise.
 
-## 5. Keeping both audiences hooked
+Flow:
+1. Player earns PC in-game (server-authoritative ledger).
+2. Player completes KYC/age/region checks (tiered: small limits = light KYC, larger = full).
+3. Player requests withdrawal. Server locks the PC amount (no double spend).
+4. Compliance checks run (AML/fraud/sanctions/velocity/source-of-funds rules as required).
+5. A licensed payout provider sends funds (local fiat rail / approved payout partner; where
+   legal, stablecoin). The locked PC is burned/settled on confirmation.
+6. Receipt + tax documents as required by jurisdiction.
 
-**Spender hook (why put money in):**
-- Status and self-expression: rare skins, animated trails, crew banners.
-- Social capital: gifting, crew passes, nameplates that show off.
-- Convenience that respects fairness: loadout slots, cosmetic storage, no cooldown on
-  *cosmetic* previews.
-- Seasonal battle pass with visible prestige.
+Guardrails:
+- minimum withdrawal, max per day/month, cooling-off period;
+- withdrawal fee (sink) disclosed up front;
+- chargeback/fraud reserve for fiat-funded balances;
+- no cash-out from promotional/bonus funds until play-through conditions met;
+- region blocklist/allowlist; feature flag per country;
+- full audit trail (the ledger already built is the base).
 
-**Earner hook (why grind):**
-- Scarce PC that money cannot buy.
-- Skill ladders, contest points, seasonal titles.
-- Earned cosmetic blueprints (own it because you did the thing, not because you paid).
-- Co-op boss loot and crew reputation.
-- **Transparent tournament prizes** (see §7) funded by a published share of revenue, with
-  legal review — never a promise of profit from holding a coin.
+**Important:** app-store builds may need to disable direct cash-out / on-chain transfer and
+use web/region-specific distribution where store rules require. The same account/ledger
+backs all clients.
 
-## 6. If we add an on-chain token (optional, later)
+## 5. How spenders and earners both stay engaged
 
-Only after legal review. Recommended shape:
+**Spenders enjoy and pay:**
+- buy Gems for cosmetics, trails, planet skins, emotes, crew banners;
+- buy battle pass / season pass;
+- gift items to friends (social status);
+- optional convenience (loadout slots, cosmetics) — never power that breaks fairness.
 
-- **Utility token on Base L2**, not a fundraising vehicle. No public sale promises, no
-  marketing of returns.
-- **Hard supply cap** and **burns** on marketplace fees, crafting, and planet minting. Burns
-  tie token demand to actual game activity.
-- **Locked treasury** with vesting and public on-chain reporting.
-- **Cosmetics as NFTs** (ERC-721) with creator royalties; the marketplace fee is partly
-  burned, partly to the treasury.
-- **No cash-out for players** by default. Real-money value transfer triggers money
-  transmission, KYC/AML, securities, and gambling rules that vary by country.
-- **App-store reality**: Google Play and Apple both require declaring tokenized assets and
-  restrict NFT/crypto features and external payment links. Plan for a crypto-free store
-  build with the same content.
+**Earners play to earn:**
+- earn PC from skillful clears, crew bosses, contests, seasonal ladders;
+- sell rare cosmetic drops/blueprints on the marketplace for PC;
+- receive P2P tips/gifts;
+- withdraw PC through compliant rails (where eligible).
 
-If legal says "no token," the game still works: PC and cosmetics stay off-chain, and the
-economy rules above still deliver scarcity and both audience hooks.
+**Why this doesn't collapse:**
+- spenders' Gem purchases fund the treasury/tournament pool and buy non-power goods;
+- earners' PC supply is capped and sinks/burns remove it;
+- cash-out is limited by real revenue/treasury policy and compliance, not by printing.
 
-## 7. Prize pools (the ethical "earn" path)
+## 6. Marketplace
 
-- Fund a seasonal prize pool from a **published percentage of premium revenue**, not from
-  selling a coin.
-- Prizes are **skill/tournament based**, with clear rules, age gating, and regional
-  eligibility.
-- If prizes are cash or cash-equivalent, get legal + tax + KYC/AML review before launch.
-- Otherwise pay prizes in PC, cosmetics, or store credit — still exciting, far safer.
+- Player-to-player marketplace for cosmetics/blueprints/limited items.
+- Priced in PC (and optionally Gems for non-cashoutable items).
+- Settlement: atomic server-side trade; fee charged; fee split = burn + treasury.
+- No off-platform black-market escrow inside the app; report/sanction abusive accounts.
 
-## 8. Guardrails (non-negotiable)
+## 7. On-chain layer (optional, staged)
 
-- No marketing that implies investment returns or guaranteed value.
-- Loot boxes: disclose odds; avoid pay-to-win; respect regional rules and age ratings.
-- Age gating and parental controls for purchases.
-- Server-authoritative economy; the client never mints value.
-- Idempotent commands, rate limits, ledger for every currency movement (already built).
-- Publish emission caps and sink rules so players trust the scarcity.
-- Independent economy monitoring: track faucet/sink ratio per season and tune before it
-  drifts.
+When/where legal and store policy allows:
+- PC ledger mirrored/settled on a low-fee L2 (Base) as a utility token with hard cap.
+- Cosmetic items as NFTs (mint/burn on craft/trade).
+- P2P transfers as on-chain transfers for KYC'd users in eligible regions.
+- Cash-out as stablecoin/fiat off-ramp via licensed partner.
 
-## 9. TL;DR
+But the **authoritative source of value is the server ledger** until on-chain settlement
+happens; on-chain is a settlement/ownership layer, not the game loop.
 
-- **Spenders** buy cosmetics, status, and convenience with a non-redeemable premium
-  currency.
-- **Earners** earn a scarce coin that money cannot buy, through skill and time.
-- **Scarcity** comes from capped emission, real sinks, and burns — not from hype.
-- **No promised price, no cash-out without legal clearance.** That is what keeps the game
-  alive, listable on app stores, and out of court.
+## 8. Compliance checklist (must ship with cash-out/P2P)
+
+- [ ] Legal opinion per launch region (money transmission / VASP / e-money / gambling).
+- [ ] KYC/AML provider integration; sanctions/PEP screening.
+- [ ] Terms of service, withdrawal policy, fee disclosure, risk disclosure.
+- [ ] Age gating (18+ for cash-out; younger allowed only non-cashout modes where permitted).
+- [ ] Tax reporting/export (jurisdiction-specific).
+- [ ] Fraud/chargeback controls and reserves.
+- [ ] Responsible-spending limits and self-exclusion.
+- [ ] App-store compliance review (Apple/Google tokenized digital asset rules).
+- [ ] No "guaranteed earnings" / no ROI language in UI or marketing.
+- [ ] Publish emission/burn/treasury stats.
+
+## 9. What we can build now (safe path)
+
+1. Server-authoritative PC ledger (already started) + caps + sinks + burns.
+2. Cosmetics/Gems IAP plumbing (non-redeemable).
+3. P2P gift of cosmetics (low risk).
+4. Marketplace skeleton with burn fees.
+5. KYC/withdrawal **interfaces** behind feature flags, disabled until legal + provider ready.
+6. Region/age gating and audit logs.
+
+This delivers the fun + "earn" feel immediately, and makes cash-out a controlled switch, not
+a rewrite.
